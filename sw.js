@@ -1,5 +1,5 @@
 // Đổi số phiên bản mỗi lần sửa app
-const V = 'fctt-3', LOI = ['./', 'index.html', 'app.css', 'app.js', 'cau-hinh.js', 'du-lieu.json', 'logo.png', 'icon-192.png', 'manifest.webmanifest'];
+const V = 'fctt-4', LOI = ['./', 'index.html', 'app.css', 'app.js', 'cau-hinh.js', 'du-lieu.json', 'logo.png', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(LOI)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V && x.startsWith('fctt-')).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
