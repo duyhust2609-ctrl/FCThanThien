@@ -1,0 +1,128 @@
+{
+const $ = i => document.getElementById(i);
+const e = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const vnd = n => (+n || 0).toLocaleString('vi-VN') + ' đ';
+const CFG = window.CFG || {}, KHO = 'fctt-du-lieu';
+const nho = { doc() { try { return JSON.parse(localStorage.getItem(KHO)); } catch { return null; } }, ghi(d) { try { localStorage.setItem(KHO, JSON.stringify(d)); } catch {} } };
+const VT = v => /Thủ môn/.test(v) ? 'Thủ môn' : /Tiền vệ/.test(v) ? 'Tiền vệ' : /Tiền đạo/.test(v) ? 'Tiền đạo' : /vệ/.test(v) ? 'Hậu vệ' : 'Khác';
+const K = t => t.ta > t.ho ? 'T' : t.ta < t.ho ? 'B' : 'H', KQ = { T: 'Thắng', B: 'Thua', H: 'Hòa' };
+let D = null, tinh = '', loc = 'Tất cả', tim = '', bang = 'ban', mucQuy = 'chua', caiDat = null;
+
+const nguoi = n => D.pl.find(p => p.n === n);
+const mat = p => `<span class="mat">${e(p?.so || (p?.n || '?')[0])}${p && /^[\w-]+$/.test(p.img) ? `<img src="faces/${p.img}.jpg" alt="" loading="lazy">` : ''}</span>`;
+const lk = p => p ? `href="#ct-${p.id}"` : '';
+const ngayNgan = s => String(s).replace(/\/\d{4}$/, '');
+
+const MUC = [['chinh', 'Trang chủ', '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>'],
+  ['doi', 'Đội hình', '<path d="M8 3l4 2 4-2 5 4-3 4-1-1v11H7V10l-1 1-3-4z"/>'],
+  ['tran', 'Trận đấu', '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14"/><circle cx="12" cy="12" r="3"/>'],
+  ['bang', 'Thống kê', '<path d="M5 21V11M12 21V4M19 21v-7"/>'],
+  ['quy', 'Quỹ đội', '<path d="M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2zM3 7l13-4v4"/><circle cx="16.5" cy="13" r="1"/>']];
+
+function sinhNhat() {
+  const n = new Date(), h = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  return D.pl.filter(p => p.sn).map(p => { let d = new Date(h.getFullYear(), p.sn[1] - 1, p.sn[0]); if (d < h) d = new Date(h.getFullYear() + 1, p.sn[1] - 1, p.sn[0]); return { p, con: Math.round((d - h) / 864e5) }; }).sort((a, b) => a.con - b.con);
+}
+
+const TRANG = {
+  chinh() {
+    const t = D.tran.at(-1), c = { T: 0, H: 0, B: 0 }; D.tran.forEach(x => c[K(x)]++);
+    const top = D.pl.filter(p => p.ban).sort((a, b) => b.ban - a.ban).slice(0, 3), m = t && nguoi(t.mvp);
+    return (t ? `<a class="tran-moi" href="#${e(t.ma)}"><p>${KQ[K(t)]} ${e(t.dt)}, ${e(ngayNgan(t.ngay))}</p><div class="ts"><b>${t.ta} - ${t.ho}</b>${m && m.img ? `<img src="faces/${e(m.img)}.jpg" alt="">` : ''}</div>
+      <div class="duoi">MVP: <strong>${e(t.mvp || 'chưa chọn')}</strong>${t.gb.length ? '. Ghi bàn: ' + e(t.gb.map(g => g[0] + (g[1] > 1 ? ' x' + g[1] : '')).join(', ')) : ''}</div></a>` : '<p class="mo">Chưa có trận nào.</p>') +
+      `<div class="o3"><div><b>${c.T}</b><span>thắng</span></div><div><b>${c.H}</b><span>hòa</span></div><div><b>${c.B}</b><span>thua</span></div></div>
+      <h2>5 trận gần nhất</h2><div class="pd">${D.tran.slice(-5).map(x => `<a class="${K(x)}" href="#${e(x.ma)}">${x.ta}-${x.ho}<small>${e(ngayNgan(x.ngay))}</small></a>`).join('')}</div>
+      <h2>Vua phá lưới</h2><ul class="ds">${top.map(p => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.tr} trận</small></span><span class="so">${p.ban} bàn</span></a></li>`).join('')}</ul>
+      <h2>Sinh nhật sắp tới</h2><ul class="ds">${sinhNhat().slice(0, 4).map(({ p, con }) => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.sn[0]}/${p.sn[1]}</small></span><span class="${con < 8 ? 'r' : 'mo'}">${con === 0 ? 'Hôm nay' : con === 1 ? 'Ngày mai' : 'Còn ' + con + ' ngày'}</span></a></li>`).join('')}</ul>` + khungCai() +
+      (CFG.rieng ? `<p class="mo" style="margin-top:24px"><a href="${e(CFG.rieng)}" target="_blank" rel="noopener">Trang riêng của đội trưởng</a></p>` : '') + `<p class="mo" style="margin-top:20px">${e(tinh)}</p>`;
+  },
+  doi() {
+    return `<h1>${D.pl.length} cầu thủ</h1><p class="mo">Chỉ số do anh em tự chấm, thang 100.</p><input id="tim" type="search" placeholder="Tìm tên hoặc số áo" aria-label="Tìm cầu thủ" value="${e(tim)}">
+      <div class="loc">${['Tất cả', 'Thủ môn', 'Hậu vệ', 'Tiền vệ', 'Tiền đạo'].map(x => `<button type="button" data-loc="${x}" aria-pressed="${x === loc}">${x}</button>`).join('')}</div><ul class="ds" id="dsct">${dsCauThu()}</ul>`;
+  },
+  tran() {
+    return `<h1>${D.tran.length} trận mùa này</h1><p class="mo">Ghi ${D.tran.reduce((a, t) => a + t.ta, 0)} bàn, thủng lưới ${D.tran.reduce((a, t) => a + t.ho, 0)} bàn.</p><ul class="ds" style="margin-top:10px">${D.tran.slice().reverse().map(t => `<li><a class="hg" href="#${e(t.ma)}"><span class="ti ${K(t)}">${t.ta}-${t.ho}</span><span><b>${e(t.dt)}</b><small>${e(ngayNgan(t.ngay))}${t.san ? ', sân ' + e(t.san) : ''}</small></span><small class="p">${t.mvp ? 'MVP<br>' + e(t.mvp) : ''}</small></a></li>`).join('')}</ul>`;
+  },
+  bang() {
+    const B = { ban: ['Bàn thắng', 'bàn'], mvp: ['MVP', 'lần'], tr: ['Ra sân', 'trận'] }, L = D.pl.filter(p => p[bang]).sort((a, b) => b[bang] - a[bang] || a.tr - b.tr), mx = L[0]?.[bang] || 1;
+    return `<h1>Thống kê mùa giải</h1><div class="loc">${Object.keys(B).map(k => `<button type="button" data-bang="${k}" aria-pressed="${k === bang}">${B[k][0]}</button>`).join('')}</div>
+      <ul class="ds">${L.map(p => `<li><a class="tk" ${lk(p)}><span class="so v">${1 + L.filter(q => q[bang] > p[bang]).length}</span>${mat(p)}<span><b>${e(p.n)}</b><span class="thanh" style="display:block"><i style="width:${p[bang] / mx * 100}%"></i></span></span><span class="so" style="font-size:24px">${p[bang]}</span></a></li>`).join('') || '<li class="mo">Chưa có số liệu.</li>'}</ul>`;
+  },
+  quy() {
+    const q = D.quy, ro = q.ng.filter(x => x.ok), ch = q.ng.filter(x => !x.ok), ds = mucQuy === 'chua' ? ch : ro, i = q.khoan.indexOf(q.thang);
+    const M = [['chua', `Chưa đóng (${ch.length})`], ['roi', `Đã đóng (${ro.length})`], ['chi', `Khoản chi (${q.ct.length})`]];
+    return `<h1>Quỹ đội</h1><div class="du">${vnd(q.du)}</div><p class="mo">${e(q.thang)}: ${ro.length}/${q.ng.length} người đã đóng đủ, mức ${vnd(q.muc)} mỗi tháng.</p><div class="thanh"><i style="width:${ro.length / (q.ng.length || 1) * 100}%"></i></div>
+      <div class="vao"><div><b>${vnd(q.thu)}</b><span>tổng thu từ T11</span></div><div><b>${vnd(q.chi)}</b><span>tổng chi từ T11</span></div></div><p class="mo">Số dư trước T11: ${vnd(q.dau)}</p>
+      <div class="loc" style="margin-top:20px">${M.map(([k, t]) => `<button type="button" data-quy="${k}" aria-pressed="${k === mucQuy}">${t}</button>`).join('')}</div>
+      <ul class="ds">${mucQuy === 'chi' ? q.ct.slice().reverse().map(c => `<li class="dong"><span>${e(c[1])}<small>${e(c[0])}</small></span><b>${vnd(c[2])}</b></li>`).join('') : ds.map(x => { const con = q.muc - (x.k[i] || 0); return `<li class="dong"><span><b>${e(x.n)}</b><small>Đã góp ${vnd(x.t)}</small></span>${x.ok ? '<span class="r">Đã đóng</span>' : `<span class="c">${con < q.muc ? 'Còn thiếu ' + vnd(con) : 'Chưa đóng'}</span>`}</li>`; }).join('')}</ul>`;
+  }
+};
+function dsCauThu() {
+  const k = tim.trim().toLowerCase();
+  return D.pl.filter(p => (loc === 'Tất cả' || VT(p.vt) === loc) && (!k || [p.n, p.ht, p.ao, p.so].join(' ').toLowerCase().includes(k))).sort((a, b) => b.tg - a.tg)
+    .map(p => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.so ? 'Số ' + e(p.so) + ', ' : ''}${e(p.vt.toLowerCase())}</small></span><span class="so">${p.tg}</span></a></li>`).join('') || '<li class="mo">Không có ai khớp.</li>';
+}
+function cauThu(p) {
+  const CS = ['Tốc độ', 'Sức bền', 'Khéo léo', 'Sút', 'Chuyền', 'Phòng ngự'], dl = [['Tên trên áo', p.ao], ['Vị trí phụ', p.vt2], ['Chân thuận', p.ch], ['Chiều cao', p.cao ? p.cao + ' cm' : ''], ['Sinh nhật', p.sn ? p.sn.join('/') : ''], ['Điểm mạnh', p.m], ['Điểm yếu', p.y]].filter(x => x[1]);
+  return `<a class="ve" href="#doi" data-ve>Quay lại</a><div class="ct">${mat(p)}<div><h1>${e(p.n)}</h1><p class="mo">${e(p.ht)}<br>${p.so ? 'Số ' + e(p.so) + ', ' : ''}${e(p.vt.toLowerCase())}</p></div></div>
+    <div class="o3" style="border-top:1px solid var(--vien);margin-top:14px"><div><b>${p.tr}</b><span>trận</span></div><div><b>${p.ban}</b><span>bàn</span></div><div><b>${p.mvp}</b><span>MVP</span></div></div>
+    ${p.sl ? `<p class="noi">${e(p.sl)}</p>` : ''}<h2>Chỉ số ${p.tg}/100</h2>${CS.map((c, i) => `<div class="cs"><span>${c}</span><span class="thanh"><i style="width:${p.cs[i] * 10}%"></i></span><span class="so">${p.cs[i]}</span></div>`).join('')}
+    <h2>Hồ sơ</h2><dl>${dl.map(([a, b]) => `<dt>${a}</dt><dd>${e(b)}</dd>`).join('')}</dl>`;
+}
+function tran(t) {
+  const o = L => `<div class="luoi">${L.map(n => { const p = nguoi(n); return `<a ${lk(p)}>${mat(p || { n })}${e(n)}</a>`; }).join('')}</div>`, tt = [['Sân', t.san], ['Loại trận', t.loai], ['Sơ đồ', t.sd], ['Đội trưởng', t.dtr]].filter(x => x[1]), m = nguoi(t.mvp);
+  return `<a class="ve" href="#tran" data-ve>Quay lại</a><div class="bang"><h3>FC Thân Thiện gặp ${e(t.dt)}</h3><b>${t.ta} - ${t.ho}</b><span class="ti ${K(t)}" style="font-size:16px">${KQ[K(t)]}</span><p class="mo" style="margin-top:12px">${e(t.ngay)}</p></div>
+    ${t.mvp ? `<h2>MVP</h2><a class="hg" ${lk(m)}>${mat(m || { n: t.mvp })}<span><b>${e(t.mvp)}</b></span></a>` : ''}
+    ${t.gb.length ? `<h2>Ghi bàn</h2><ul class="ds">${t.gb.map(([n, s]) => `<li class="dong"><span>${e(n)}</span><b class="so">${s}</b></li>`).join('')}</ul>` : ''}
+    ${t.dc.length ? `<h2>Đá chính</h2>${o(t.dc)}` : ''}${t.db.length ? `<h2>Dự bị</h2>${o(t.db)}` : ''}<h2>Thông tin trận</h2><dl>${tt.map(([a, b]) => `<dt>${a}</dt><dd>${e(b)}</dd>`).join('')}</dl>`;
+}
+
+// Cài lên màn hình chính
+const daCai = matchMedia('(display-mode: standalone)').matches || navigator.standalone, UA = navigator.userAgent, zalo = /Zalo|FBAN|FBAV/i.test(UA), ios = /iPhone|iPad/.test(UA);
+addEventListener('beforeinstallprompt', x => { x.preventDefault(); caiDat = x; if (D) ve(); });
+function khungCai() {
+  if (daCai || self !== top) return '';
+  const c = zalo ? 'Đang mở trong Zalo hoặc Facebook nên chưa cài được. Bấm nút ba chấm ở góc trên, chọn mở bằng trình duyệt, rồi làm tiếp ở đó.' : ios ? 'Trên iPhone: mở bằng Safari, bấm nút Chia sẻ, chọn "Thêm vào MH chính".' : caiDat ? 'Có icon riêng, mở toàn màn hình, xem được cả khi mất mạng.' : 'Trên Android: mở bằng Chrome, bấm nút ba chấm, chọn "Thêm vào màn hình chính" hoặc "Cài đặt ứng dụng".';
+  return `<div class="cai"><h3>Cài app lên điện thoại</h3><p>${c}</p>${caiDat ? '<button class="nut" type="button" data-cai>Cài app</button>' : ''}</div>`;
+}
+
+let trangNen = 'chinh', cuon = {}, moTu = false;
+function ve() {
+  if (!D) return;
+  const h = location.hash.slice(1), ct = /^ct-(\d+)$/.exec(h), p = ct && D.pl.find(x => x.id === +ct[1]), t = D.tran.find(x => x.ma === h);
+  if (p || t) { $('to-trong').innerHTML = p ? cauThu(p) : tran(t); $('to').hidden = false; $('to').scrollTop = 0; document.body.style.overflow = 'hidden'; if ($('khung').dataset.t) return; }
+  else { $('to').hidden = true; document.body.style.overflow = ''; }
+  const m = TRANG[h] ? h : p ? 'doi' : t ? 'tran' : 'chinh', cu = $('khung').dataset.t;
+  if (cu) cuon[cu] = scrollY;
+  $('khung').innerHTML = TRANG[m](); $('khung').dataset.t = m;
+  $('duoi').innerHTML = MUC.map(([k, n, s]) => `<a href="#${k}"${k === m ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${n}</a>`).join('');
+  if (cu !== m) scrollTo(0, 0); else scrollTo(0, cuon[m] || 0);
+}
+addEventListener('hashchange', () => { moTu = true; ve(); });
+document.addEventListener('click', x => {
+  const b = x.target.closest('button,[data-ve]'); if (!b) return;
+  if ('ve' in b.dataset && moTu) { x.preventDefault(); history.back(); return; }
+  if (b.dataset.loc) loc = b.dataset.loc; else if (b.dataset.bang) bang = b.dataset.bang; else if (b.dataset.quy) mucQuy = b.dataset.quy;
+  else if ('cai' in b.dataset) { caiDat.prompt(); caiDat = null; } else if (b.id === 'moi') { tai(true); return; } else return;
+  ve();
+});
+document.addEventListener('input', x => { if (x.target.id === 'tim') { tim = x.target.value; $('dsct').innerHTML = dsCauThu(); } });
+
+const hopLe = d => d && Array.isArray(d.pl) && d.pl.length && Array.isArray(d.tran) && d.quy;
+async function tai(bam) {
+  const nut = $('moi'); nut.textContent = 'Đang tải'; nut.disabled = true;
+  if (!D) { const c = nho.doc(); if (hopLe(c)) { D = c; tinh = 'Dữ liệu lúc ' + c.luc; ve(); } }
+  let moi = null;
+  if (CFG.api) try { moi = await (await fetch(CFG.api, { signal: AbortSignal.timeout(20000) })).json(); if (!hopLe(moi)) moi = null; } catch {}
+  if (moi) { D = moi; nho.ghi(moi); tinh = 'Cập nhật từ Google Sheet lúc ' + moi.luc; }
+  else {
+    if (!D) try { const j = await (await fetch('du-lieu.json')).json(); if (hopLe(j)) D = j; } catch {}
+    if (D) tinh = CFG.api ? 'Chưa kết nối được, đang xem dữ liệu lúc ' + D.luc : 'Bản chạy thử, dữ liệu lúc ' + D.luc;
+  }
+  nut.disabled = false; nut.textContent = bam ? (moi ? 'Đã cập nhật' : CFG.api ? 'Mất kết nối' : 'Bản thử') : 'Làm mới'; if (bam) setTimeout(() => nut.textContent = 'Làm mới', 2500);
+  if (D) ve(); else $('khung').innerHTML = '<p class="mo" style="padding:24px 0">Chưa tải được dữ liệu. Kiểm tra mạng rồi bấm Làm mới.</p>';
+}
+tai();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D && CFG.api) tai(); });
+if ('serviceWorker' in navigator && self === top && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
