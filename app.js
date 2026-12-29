@@ -34,8 +34,36 @@ function chao() {
   const p = toi.doc();
   if (!p) return '<section class="chao"><span><b>Chào anh em FC Thân Thiện</b><small>Đăng nhập để điểm danh.</small></span><button type="button" class="nut" data-vao>Đăng nhập</button></section>';
   const q = D.quy.ng.find(x => x.n === p.n);
-  return `<section class="chao vao"><a class="hg" ${lk(p)}>${mat(p)}<span><small>Xin chào,</small><b>${e(p.n)}!</b></span></a><p>${p.tr} trận, ${p.ban} bàn, ${p.mvp} MVP</p><p>${e(D.quy.thang)}: ${q ? (q.ok ? '<span class="r">đã đóng</span>' : '<span class="c">chưa đóng đủ</span>') : 'chưa có tên trong sổ quỹ'}</p><p><button type="button" class="chu" data-mk>Đổi mật khẩu</button> <button type="button" class="chu" data-ra>Đăng xuất</button></p></section>`;
+  return `<section class="chao vao"><a class="hg" ${lk(p)}>${mat(p)}<span><small>Xin chào,</small><b>${e(p.n)}!</b></span></a><p>${p.tr} trận, ${p.ban} bàn, ${p.mvp} MVP</p><p>${e(D.quy.thang)}: ${q ? (q.ok ? '<span class="r">đã đóng</span>' : '<span class="c">chưa đóng đủ</span>') : 'chưa có tên trong sổ quỹ'}</p>${laDT() ? '<button type="button" class="nut" data-ql="tao">Tạo trận mới</button>' : ''}<p><button type="button" class="chu" data-mk>Đổi mật khẩu</button> <button type="button" class="chu" data-ra>Đăng xuất</button></p></section>`;
 }
+// Quản lý lịch: chỉ hiện với đội trưởng, quyền thật được kiểm tra ở script
+const laDT = () => !!D.dt && toi.doc()?.id === D.dt;
+let choHuy = '', loiQL = null, banQL = false;
+function nutQL(t) {
+  if (!laDT()) return '';
+  const n = (v, ten) => `<button type="button" data-ql="${v}" data-ma="${t.ma}"${banQL ? ' disabled' : ''}>${ten}</button>`;
+  return `<div class="ql">${t.tt === 'Hủy' ? n('Mở', 'Mở lại lịch') : (t.mo ? n('nhac', 'Chép tin nhắc') : '') + n('sua', 'Sửa') + (t.tt === 'Mở' ? n('Đã chốt', 'Chốt đội') : n('Mở', 'Mở lại điểm danh')) + n('Hủy', choHuy === t.ma ? 'Bấm lần nữa để hủy' : 'Hủy lịch')}</div>${loiQL?.ma === t.ma ? `<p class="${loiQL.tot ? 'r' : 'c'}" role="status">${e(loiQL.loi)}</p>` : ''}`;
+}
+async function chep(s) {
+  try { await navigator.clipboard.writeText(s); return true; } catch {}
+  const a = document.createElement('textarea'); a.value = s; a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); return ok;
+}
+async function quanLy(v, ma) {
+  const t = lichToi().find(x => x.ma === ma); loiQL = null;
+  if (v === 'tao') return form({ buoc: 'lich', l: { loai: 'Trận đấu' } });
+  if (!t || banQL) return;
+  if (v === 'sua') return form({ buoc: 'lich', l: { ...t } });
+  if (v === 'nhac') {
+    const g = nhomDD(t), ok = await chep(`ĐIỂM DANH: ${tenLich(t)}\n${gioDep(t.luc)}${t.dd ? ', ' + t.dd : ''}${t.gc ? '\n' + t.gc : ''}\nHạn điểm danh: ${gioDep(t.han)}\nVào app bấm Tham gia hoặc Không tham gia: ${location.origin + location.pathname}\n${g.ch.length ? `Còn ${g.ch.length} người chưa trả lời: ${g.ch.map(p => p.n).join(', ')}` : 'Cả đội đã trả lời.'}`);
+    loiQL = { ma, tot: ok, loi: ok ? 'Đã chép, dán vào nhóm Zalo.' : 'Máy không cho chép tự động.' }; return ve(true);
+  }
+  if (v === 'Hủy' && choHuy !== ma) { choHuy = ma; return ve(true); }
+  choHuy = ''; banQL = true; lan++; ve(true);
+  const r = await gui({ x: 'ql', phien: toi.phien()?.phien, ma, tt: v });
+  banQL = false; lan++; nhanLich(r?.lich); if (hetPhien(r)) return;
+  if (!r?.ok) loiQL = { ma, loi: r?.loi || 'Chưa lưu được, kiểm tra mạng rồi bấm lại.' }; ve(true);
+}
+function hetPhien(r) { if (!r?.het) return false; const tk = toi.phien()?.tk; toi.ghi(null); ve(true); F = null; form({ buoc: 'vao', tk, loi: 'Phiên đã hết, đăng nhập lại giúp nhé.' }); return true; }
 const gioDep = s => { const m = /^(\d+)-(\d+)-(\d+) (\d+):(\d+)$/.exec(s); return m ? `${['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][new Date(+m[1], m[2] - 1, +m[3]).getDay()]} ${m[3]}/${m[2]}, ${m[4]}h${m[5]}` : s; };
 const lichToi = () => (D.lich || []).filter(t => /^L\d+$/.test(t.ma));
 const tenLich = t => t.loai === 'Trận đấu' ? 'Gặp ' + t.td : t.td;
@@ -49,28 +77,50 @@ function nutDD(t) {
 }
 function theLich(t) {
   const g = nhomDD(t);
-  return `<section class="lich"><a href="#${t.ma}"><h3>${e(tenLich(t))}</h3><p>${e(gioDep(t.luc))}${t.dd ? ', ' + e(t.dd) : ''}</p></a>${t.gc ? `<p class="mo">${e(t.gc)}</p>` : ''}${nutDD(t)}<a class="dem" href="#${t.ma}"><b class="r">${g.di.length} tham gia</b>, ${g.ko.length} không, ${g.ch.length} chưa trả lời</a></section>`;
+  return `<section class="lich"><a href="#${t.ma}"><h3>${e(tenLich(t))}</h3><p>${e(gioDep(t.luc))}${t.dd ? ', ' + e(t.dd) : ''}</p></a>${t.gc ? `<p class="mo">${e(t.gc)}</p>` : ''}${nutDD(t)}<a class="dem" href="#${t.ma}"><b class="r">${g.di.length} tham gia</b>, ${g.ko.length} không, ${g.ch.length} chưa trả lời</a>${nutQL(t)}</section>`;
 }
 function chiTietLich(t) {
   const g = nhomDD(t), tran = t.loai === 'Trận đấu' && t.tt !== 'Hủy', gio = new Map(t.tra.map(x => [x[0], x[2]]));
   const o = (ten, L) => L.length ? `<h2>${ten} (${L.length})</h2><ul class="ds">${L.map(p => `<li class="dong"><span class="ng">${mat(p)}<b>${e(p.n)}</b></span><small class="mo">${gio.has(p.id) ? e(gioDep(gio.get(p.id)).replace(/^.*? (?=\d+\/)/, '')) : ''}</small></li>`).join('')}</ul>` : '';
   const bao = tran ? [g.di.length < 7 && `Mới có ${g.di.length} người, cần ít nhất 7.`, !g.di.some(p => /Thủ môn/.test(p.vt)) && 'Chưa có thủ môn.'].filter(Boolean) : [];
-  return `<a class="ve" href="#chinh" data-ve>Quay lại</a><h1>${e(tenLich(t))}</h1><p>${e(gioDep(t.luc))}${t.dd ? ', ' + e(t.dd) : ''}</p>${t.mo ? `<p class="mo">Hạn điểm danh: ${e(gioDep(t.han))}</p>` : ''}${t.gc ? `<p>${e(t.gc)}</p>` : ''}${nutDD(t)}${bao.map(x => `<p class="c">${x}</p>`).join('')}${o('Tham gia', g.di)}${o('Không tham gia', g.ko)}${o('Chưa trả lời', g.ch)}`;
+  return `<a class="ve" href="#chinh" data-ve>Quay lại</a><h1>${e(tenLich(t))}</h1><p>${e(gioDep(t.luc))}${t.dd ? ', ' + e(t.dd) : ''}</p>${t.mo ? `<p class="mo">Hạn điểm danh: ${e(gioDep(t.han))}</p>` : ''}${t.gc ? `<p>${e(t.gc)}</p>` : ''}${nutDD(t)}${nutQL(t)}${bao.map(x => `<p class="c">${x}</p>`).join('')}${o('Tham gia', g.di)}${o('Không tham gia', g.ko)}${o('Chưa trả lời', g.ch)}`;
 }
-let F = null; // màn đăng nhập: {buoc: 'vao' | 'doi' | 'tim', tk, mk, sau, loi, ban}
+let F = null; // bảng nhập: {buoc: 'vao' | 'doi' | 'tim' | 'lich', tk, mk, sau, l, loi, ban}
 function form(o) { F = { ...F, loi: '', ban: false, ...o }; veForm(); }
+function formLich(o) {
+  const l = F.l, tran = l.loai !== 'Sự kiện', nut = (v, ten) => `<button type="button" data-loai="${v}" aria-pressed="${l.loai === v}">${ten}</button>`;
+  return `<h2>${l.ma ? 'Sửa lịch' : 'Tạo lịch mới'}</h2><form id="flich"><div class="hai">${nut('Trận đấu', 'Trận đấu')}${nut('Sự kiện', 'Sự kiện khác')}</div>${o('ltd', tran ? 'Đối thủ' : 'Tên sự kiện', `value="${e(l.td)}" maxlength="80" autocomplete="off" required`)}
+    <div class="hai"><div>${o('lng', 'Ngày', `type="date" value="${e((l.luc || '').slice(0, 10))}" required`)}</div><div>${o('lgi', 'Giờ', `type="time" value="${e((l.luc || '').slice(11))}" required`)}</div></div>${o('ldd', 'Sân, địa điểm', `value="${e(l.dd)}" maxlength="80" autocomplete="off"`)}
+    ${o('lhan', 'Hạn điểm danh, tự đặt trước 3 tiếng', `type="datetime-local" value="${e((l.han || '').replace(' ', 'T'))}"`)}${o('lgc', 'Ghi chú, cả đội đọc được', `value="${e(l.gc)}" maxlength="300" autocomplete="off"`)}${F.loi ? `<p class="c" role="alert">${e(F.loi)}</p>` : ''}<button class="nut"${F.ban ? ' disabled' : ''}>${F.ban ? 'Đang lưu…' : l.ma ? 'Lưu thay đổi' : 'Tạo lịch'}</button></form>`;
+}
+const docLich = () => ({ ...F.l, td: $('ltd').value.trim(), luc: $('lng').value || $('lgi').value ? $('lng').value + ' ' + $('lgi').value : '', dd: $('ldd').value.trim(), han: $('lhan').value.replace('T', ' '), gc: $('lgc').value.trim() });
+document.addEventListener('change', x => {
+  if (x.target.id === 'lhan') F.tay = true;
+  if (!/^(lng|lgi)$/.test(x.target.id) || F.tay || F.l.ma || !$('lng').value || !$('lgi').value) return;
+  const d = new Date($('lng').value + 'T' + $('lgi').value), p = n => String(n).padStart(2, '0'); d.setHours(d.getHours() - 3);
+  $('lhan').value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+});
+async function luuLich() {
+  const l = docLich(); if (!l.td) return form({ l, loi: 'Chưa nhập đối thủ hoặc tên sự kiện.' });
+  form({ l, ban: true }); lan++;
+  const r = await gui({ x: 'ql', phien: toi.phien()?.phien, ma: l.ma, loai: l.loai, td: l.td, luc: l.luc, dd: l.dd, han: l.han, gc: l.gc });
+  lan++; nhanLich(r?.lich); if (hetPhien(r)) return;
+  if (!r?.ok) { if (F) form({ loi: r?.loi || 'Chưa lưu được, kiểm tra mạng rồi bấm lại.' }); return; }
+  F = null; $('hoi').innerHTML = ''; $('hoi').hidden = true; ve(true);
+}
 function veForm() {
   const o = (id, ten, them) => `<label for="${id}">${ten}</label><input id="${id}" ${them}>`, so = 'type="password" inputmode="numeric" maxlength="6" required';
-  const than = F.buoc === 'tim' ? `<h2>Tên đăng nhập của bạn</h2><input type="search" id="timten" placeholder="Tìm tên hoặc số áo" aria-label="Tìm tên"><ul class="ds" id="dsten"></ul>` :
+  const than = F.buoc === 'lich' ? formLich(o) : F.buoc === 'tim' ? `<h2>Tên đăng nhập của bạn</h2><input type="search" id="timten" placeholder="Tìm tên hoặc số áo" aria-label="Tìm tên"><ul class="ds" id="dsten"></ul>` :
     F.buoc === 'vao' ? `<h2>Đăng nhập</h2><form id="fvao">${o('ftk', 'Tên đăng nhập', `value="${e(F.tk || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Viết liền không dấu" required`)}${o('fmk', 'Mật khẩu', so + ' autocomplete="current-password"')}<p class="mo">Lần đầu dùng 123456. Quên mật khẩu thì nhờ đội trưởng đặt lại.</p>${F.loi ? `<p class="c" role="alert">${e(F.loi)}</p>` : ''}<button class="nut"${F.ban ? ' disabled' : ''}>${F.ban ? 'Đang kiểm tra…' : 'Đăng nhập'}</button></form><button type="button" class="chu" data-tim>Quên tên đăng nhập</button>` :
     `<h2>${F.cu ? 'Đổi mật khẩu' : 'Chọn mật khẩu riêng'}</h2><p class="mo">${F.cu ? '' : 'Chỉ cần làm một lần. '}Chọn 6 số dễ nhớ, đừng dùng mã PIN ngân hàng.</p><form id="fdoi"><input type="hidden" autocomplete="username" value="${e(F.tk || '')}">${F.cu ? o('fmk', 'Mật khẩu đang dùng', so + ' autocomplete="current-password"') : ''}${o('fm1', 'Mật khẩu mới, 6 số', so + ' autocomplete="new-password"')}${o('fm2', 'Nhập lại lần nữa', so + ' autocomplete="new-password"')}${F.loi ? `<p class="c" role="alert">${e(F.loi)}</p>` : ''}<button class="nut"${F.ban ? ' disabled' : ''}>${F.ban ? 'Đang lưu…' : 'Lưu mật khẩu'}</button></form>`;
-  $('hoi').innerHTML = `<div class="hop" role="dialog" aria-modal="true" aria-label="Tài khoản">${than}<button type="button" class="nut phu" data-dong>Đóng</button></div>`; $('hoi').hidden = false;
-  if (F.buoc === 'tim') dsTen(''); const i = $('hoi').querySelector('input:not([type=hidden])'); if (!F.ban) (F.buoc === 'vao' && F.tk ? $('fmk') : i)?.focus({ preventScroll: true });
+  $('hoi').innerHTML = `<div class="hop" role="dialog" aria-modal="true" aria-label="${F.buoc === 'lich' ? 'Lịch trận' : 'Tài khoản'}">${than}<button type="button" class="nut phu" data-dong>Đóng</button></div>`; $('hoi').hidden = false;
+  if (F.buoc === 'tim') dsTen(''); const i = $('hoi').querySelector('input:not([type=hidden])'); if (!F.ban && F.buoc !== 'lich') (F.buoc === 'vao' && F.tk ? $('fmk') : i)?.focus({ preventScroll: true });
 }
 function dsTen(k) { k = k.trim().toLowerCase(); const m = new Map(D.tk); $('dsten').innerHTML = D.pl.filter(p => m.has(p.id) && (!k || [p.n, p.ht, p.ao, p.so].join(' ').toLowerCase().includes(k))).sort((a, b) => a.n.localeCompare(b.n, 'vi')).map(p => `<li><button type="button" class="hg" data-tk="${e(m.get(p.id))}">${mat(p)}<span><b>${e(p.n)}</b><small>${e(m.get(p.id))}</small></span></button></li>`).join('') || '<li class="mo">Không có ai khớp.</li>'; }
 function vaoXong(r) { toi.ghi({ phien: r.phien, id: r.id, tk: F.tk }); const s = F.sau; F = null; $('hoi').innerHTML = ''; $('hoi').hidden = true; ve(true); if (s) diemDanh(s.ma, s.di); }
 document.addEventListener('submit', async x => {
   x.preventDefault(); if (!F || F.ban) return; const matMang = 'Chưa kết nối được, thử lại giúp nhé.';
+  if (x.target.id === 'flich') return luuLich();
   if (x.target.id === 'fvao') {
     const tk = $('ftk').value.trim(), mk = $('fmk').value; form({ tk, ban: true });
     const r = await gui({ x: 'vao', tk, mk }); if (!F) return;
@@ -173,6 +223,8 @@ document.addEventListener('click', x => {
   if ('ve' in b.dataset && moTu) { x.preventDefault(); history.back(); return; }
   if (b.dataset.dd) { diemDanh(b.dataset.ma, +b.dataset.dd); return; }
   if ('dong' in b.dataset) { F = null; $('hoi').innerHTML = ''; $('hoi').hidden = true; return; }
+  if (b.dataset.ql) return quanLy(b.dataset.ql, b.dataset.ma);
+  if (b.dataset.loai) return form({ l: { ...docLich(), loai: b.dataset.loai } });
   if ('vao' in b.dataset) return form({ buoc: 'vao' });
   if ('mk' in b.dataset) return form({ buoc: 'doi', cu: true, tk: toi.phien().tk });
   if ('tim' in b.dataset) return form({ buoc: 'tim' });
