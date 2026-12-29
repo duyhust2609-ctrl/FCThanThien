@@ -34,7 +34,7 @@ const TRANG = {
       <h2>5 trận gần nhất</h2><div class="pd">${D.tran.slice(-5).map(x => `<a class="${K(x)}" href="#${e(x.ma)}">${x.ta}-${x.ho}<small>${e(ngayNgan(x.ngay))}</small></a>`).join('')}</div>
       <h2>Vua phá lưới</h2><ul class="ds">${top.map(p => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.tr} trận</small></span><span class="so">${p.ban} bàn</span></a></li>`).join('')}</ul>
       <h2>Sinh nhật sắp tới</h2><ul class="ds">${sinhNhat().slice(0, 4).map(({ p, con }) => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.sn[0]}/${p.sn[1]}</small></span><span class="${con < 8 ? 'r' : 'mo'}">${con === 0 ? 'Hôm nay' : con === 1 ? 'Ngày mai' : 'Còn ' + con + ' ngày'}</span></a></li>`).join('')}</ul>` + khungCai() +
-      (CFG.rieng ? `<p class="mo" style="margin-top:24px"><a href="${e(CFG.rieng)}" target="_blank" rel="noopener">Trang riêng của đội trưởng</a></p>` : '') + `<p class="mo" style="margin-top:20px">${e(tinh)}</p>`;
+      `<p class="mo" style="margin-top:20px">${e(tinh)}</p>`;
   },
   doi() {
     return `<h1>${D.pl.length} cầu thủ</h1><p class="mo">Chỉ số do anh em tự chấm, thang 100.</p><input id="tim" type="search" placeholder="Tìm tên hoặc số áo" aria-label="Tìm cầu thủ" value="${e(tim)}">
