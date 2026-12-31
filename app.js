@@ -182,7 +182,7 @@ function dsCauThu() {
     .map(p => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.so ? 'Số ' + e(p.so) + ', ' : ''}${e(p.vt.toLowerCase())}</small></span><span class="so">${p.tg}</span></a></li>`).join('') || '<li class="mo">Không có ai khớp.</li>';
 }
 function cauThu(p) {
-  const CS = ['Tốc độ', 'Sức bền', 'Khéo léo', 'Sút', 'Chuyền', 'Phòng ngự'], dl = [['Tên trên áo', p.ao], ['Vị trí phụ', p.vt2], ['Chân thuận', p.ch], ['Chiều cao', p.cao ? p.cao + ' cm' : ''], ['Sinh nhật', p.sn ? p.sn.join('/') : ''], ['Điểm mạnh', p.m], ['Điểm yếu', p.y]].filter(x => x[1]);
+  const CS = ['Tốc độ', 'Sức mạnh', 'Khéo léo', 'Sút', 'Chuyền', 'Phòng ngự'], dl = [['Tên trên áo', p.ao], ['Vị trí phụ', p.vt2], ['Chân thuận', p.ch], ['Chiều cao', p.cao ? p.cao + ' cm' : ''], ['Sinh nhật', p.sn ? p.sn.join('/') : ''], ['Điểm mạnh', p.m], ['Điểm yếu', p.y]].filter(x => x[1]);
   return `<a class="ve" href="#doi" data-ve>Quay lại</a><div class="ct">${mat(p)}<div><h1>${e(p.n)}</h1><p class="mo">${e(p.ht)}<br>${p.so ? 'Số ' + e(p.so) + ', ' : ''}${e(p.vt.toLowerCase())}</p></div></div>
     <div class="o3" style="border-top:1px solid var(--vien);margin-top:14px"><div><b>${p.tr}</b><span>trận</span></div><div><b>${p.ban}</b><span>bàn</span></div><div><b>${p.mvp}</b><span>MVP</span></div></div>
     ${p.sl ? `<p class="noi">${e(p.sl)}</p>` : ''}<h2>Chỉ số ${p.tg}/100</h2>${CS.map((c, i) => `<div class="cs"><span>${c}</span><span class="thanh"><i style="width:${p.cs[i] * 10}%"></i></span><span class="so">${p.cs[i]}</span></div>`).join('')}
