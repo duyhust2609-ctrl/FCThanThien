@@ -266,6 +266,13 @@ async function tai(bam) {
   if (D) ve(true); else $('khung').innerHTML = '<p class="mo" style="padding:24px 0">Chưa tải được dữ liệu. Kiểm tra mạng rồi bấm Làm mới.</p>';
 }
 tai();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && D && CFG.api) tai(); });
-if ('serviceWorker' in navigator && self === top && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Có bản app mới thì tự tải lại, đang mở bảng nhập dở thì để tới lần mở sau
+let coMoi = false, dk = null;
+const taiApp = () => { if (coMoi && $('hoi').hidden) location.reload(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; dk?.update().catch(() => {}); if (coMoi && $('hoi').hidden) return taiApp(); if (D && CFG.api) tai(); });
+if ('serviceWorker' in navigator && self === top && /^https?:$/.test(location.protocol)) {
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { coMoi = true; taiApp(); });
+  navigator.serviceWorker.register('sw.js').then(r => dk = r).catch(() => {});
+  $('moi').addEventListener('click', () => dk?.update().catch(() => {}));
+}
 }
