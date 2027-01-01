@@ -8,6 +8,16 @@ const VT = v => /Thủ môn/.test(v) ? 'Thủ môn' : /Tiền vệ/.test(v) ? 'T
 const K = t => t.ta > t.ho ? 'T' : t.ta < t.ho ? 'B' : 'H', KQ = { T: 'Thắng', B: 'Thua', H: 'Hòa' };
 let D = null, tinh = '', loc = 'Tất cả', tim = '', bang = 'ban', mucQuy = 'chua', caiDat = null, dang = null, loiDD = '', lan = 0;
 
+// Thi đua tính theo tháng, từ 1/2027: sang tháng mới tự đếm lại từ 0, số cũ vẫn xem được ở Thống kê
+const thangCua = t => { const m = /(\d{1,2})\/(\d{4})$/.exec(t.ngay); return m ? m[2] + '-' + m[1].padStart(2, '0') : ''; };
+const kyNay = () => { const k = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).formatToParts(new Date()).filter(x => x.type !== 'literal').sort((a, b) => a.type < b.type ? 1 : -1).map(x => x.value).join('-'); return k < '2027-01' ? '2027-01' : k; };
+const tenKy = k => `tháng ${+k.slice(5)}/${k.slice(0, 4)}`;
+const tranKy = k => D.tran.filter(t => thangCua(t) === k);
+function dem(k) { // [trận, bàn, MVP] của từng cầu thủ trong tháng
+  const o = new Map(D.pl.map(p => [p.n, { tr: 0, ban: 0, mvp: 0 }])), c = (n, x, v) => { const q = o.get(n); if (q) q[x] += v; };
+  tranKy(k).forEach(t => { new Set([...t.dc, ...t.db]).forEach(n => c(n, 'tr', 1)); t.gb.forEach(([n, v]) => c(n, 'ban', v)); c(t.mvp, 'mvp', 1); }); return o;
+}
+let kyXem = '';
 const nguoi = n => D.pl.find(p => p.n === n);
 const mat = p => `<span class="mat">${e(p?.so || (p?.n || '?')[0])}${p && /^[\w-]+$/.test(p.img) ? `<img src="faces/${p.img}.jpg" alt="" loading="lazy">` : ''}</span>`;
 const lk = p => p ? `href="#ct-${p.id}"` : '';
@@ -33,8 +43,8 @@ function chao() {
   if (!coTK()) return '';
   const p = toi.doc();
   if (!p) return '<section class="chao"><span><b>Chào anh em FC Thân Thiện</b><small>Đăng nhập để điểm danh.</small></span><button type="button" class="nut" data-vao>Đăng nhập</button></section>';
-  const q = D.quy.ng.find(x => x.n === p.n);
-  return `<section class="chao vao"><a class="hg" ${lk(p)}>${mat(p)}<span><small>Xin chào,</small><b>${e(p.n)}!</b></span></a><p>${p.tr} trận, ${p.ban} bàn, ${p.mvp} MVP</p><p>${e(D.quy.thang)}: ${q ? (q.ok ? '<span class="r">đã đóng</span>' : '<span class="c">chưa đóng đủ</span>') : 'chưa có tên trong sổ quỹ'}</p>${laDT() ? '<button type="button" class="nut" data-ql="tao">Tạo trận mới</button>' : ''}<p><button type="button" class="chu" data-mk>Đổi mật khẩu</button> <button type="button" class="chu" data-ra>Đăng xuất</button></p></section>`;
+  const q = D.quy.ng.find(x => x.n === p.n), s = dem(kyNay()).get(p.n);
+  return `<section class="chao vao"><a class="hg" ${lk(p)}>${mat(p)}<span><small>Xin chào,</small><b>${e(p.n)}!</b></span></a><p>Tháng ${+kyNay().slice(5)}: ${s.tr} trận, ${s.ban} bàn, ${s.mvp} MVP</p><p>${e(D.quy.thang)}: ${q ? (q.ok ? '<span class="r">đã đóng</span>' : '<span class="c">chưa đóng</span>') : 'chưa có tên trong sổ quỹ'}</p>${laDT() ? '<button type="button" class="nut" data-ql="tao">Tạo trận mới</button>' : ''}<p><button type="button" class="chu" data-mk>Đổi mật khẩu</button> <button type="button" class="chu" data-ra>Đăng xuất</button></p></section>`;
 }
 // Quản lý lịch: chỉ hiện với đội trưởng, quyền thật được kiểm tra ở script
 const laDT = () => !!D.dt && toi.doc()?.id === D.dt;
@@ -145,13 +155,13 @@ async function diemDanh(ma, di) {
 
 const TRANG = {
   chinh() {
-    const t = D.tran.at(-1), c = { T: 0, H: 0, B: 0 }; D.tran.forEach(x => c[K(x)]++);
-    const top = D.pl.filter(p => p.ban).sort((a, b) => b.ban - a.ban).slice(0, 3), m = t && nguoi(t.mvp);
+    const ky = kyNay(), L = tranKy(ky), S = dem(ky), t = L.at(-1), c = { T: 0, H: 0, B: 0 }; L.forEach(x => c[K(x)]++);
+    const top = D.pl.filter(p => S.get(p.n).ban).sort((a, b) => S.get(b.n).ban - S.get(a.n).ban).slice(0, 3), m = t && nguoi(t.mvp);
     return chao() + lichToi().map(theLich).join('') + (t ? `<a class="tran-moi" href="#${e(t.ma)}"><p>${KQ[K(t)]} ${e(t.dt)}, ${e(ngayNgan(t.ngay))}</p><div class="ts"><b>${t.ta} - ${t.ho}</b>${m && m.img ? `<img src="faces/${e(m.img)}.jpg" alt="">` : ''}</div>
-      <div class="duoi">MVP: <strong>${e(t.mvp || 'chưa chọn')}</strong>${t.gb.length ? '. Ghi bàn: ' + e(t.gb.map(g => g[0] + (g[1] > 1 ? ' x' + g[1] : '')).join(', ')) : ''}</div></a>` : '<p class="mo">Chưa có trận nào.</p>') +
+      <div class="duoi">MVP: <strong>${e(t.mvp || 'chưa chọn')}</strong>${t.gb.length ? '. Ghi bàn: ' + e(t.gb.map(g => g[0] + (g[1] > 1 ? ' x' + g[1] : '')).join(', ')) : ''}</div></a>` : `<div class="ky-moi"><p>Thi đua ${tenKy(ky)}</p><b>Săn Điểm Trốn Quỹ</b><p>Chưa đá trận nào, tất cả cùng xuất phát từ 0.</p></div>`) +
       `<div class="o3"><div><b>${c.T}</b><span>thắng</span></div><div><b>${c.H}</b><span>hòa</span></div><div><b>${c.B}</b><span>thua</span></div></div>
-      <h2>5 trận gần nhất</h2><div class="pd">${D.tran.slice(-5).map(x => `<a class="${K(x)}" href="#${e(x.ma)}">${x.ta}-${x.ho}<small>${e(ngayNgan(x.ngay))}</small></a>`).join('')}</div>
-      <h2>Vua phá lưới</h2><ul class="ds">${top.map(p => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.tr} trận</small></span><span class="so">${p.ban} bàn</span></a></li>`).join('')}</ul>
+      ${L.length ? `<h2>Trận gần nhất trong tháng</h2><div class="pd">${L.slice(-5).map(x => `<a class="${K(x)}" href="#${e(x.ma)}">${x.ta}-${x.ho}<small>${e(ngayNgan(x.ngay))}</small></a>`).join('')}</div>` : ''}
+      ${top.length ? `<h2>Vua phá lưới ${tenKy(ky)}</h2><ul class="ds">${top.map(p => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${S.get(p.n).tr} trận</small></span><span class="so">${S.get(p.n).ban} bàn</span></a></li>`).join('')}</ul>` : ''}
       <h2>Sinh nhật sắp tới</h2><ul class="ds">${sinhNhat().slice(0, 4).map(({ p, con }) => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.sn[0]}/${p.sn[1]}</small></span><span class="${con < 8 ? 'r' : 'mo'}">${con === 0 ? 'Hôm nay' : con === 1 ? 'Ngày mai' : 'Còn ' + con + ' ngày'}</span></a></li>`).join('')}</ul>` + khungCai() +
       `<p class="mo" style="margin-top:20px">${e(tinh)}</p>`;
   },
@@ -160,20 +170,23 @@ const TRANG = {
       <div class="loc">${['Tất cả', 'Thủ môn', 'Hậu vệ', 'Tiền vệ', 'Tiền đạo'].map(x => `<button type="button" data-loc="${x}" aria-pressed="${x === loc}">${x}</button>`).join('')}</div><ul class="ds" id="dsct">${dsCauThu()}</ul>`;
   },
   tran() {
-    return `<h1>${D.tran.length} trận mùa này</h1><p class="mo">Ghi ${D.tran.reduce((a, t) => a + t.ta, 0)} bàn, thủng lưới ${D.tran.reduce((a, t) => a + t.ho, 0)} bàn.</p><ul class="ds" style="margin-top:10px">${D.tran.slice().reverse().map(t => `<li><a class="hg" href="#${e(t.ma)}"><span class="ti ${K(t)}">${t.ta}-${t.ho}</span><span><b>${e(t.dt)}</b><small>${e(ngayNgan(t.ngay))}${t.san ? ', sân ' + e(t.san) : ''}</small></span><small class="p">${t.mvp ? 'MVP<br>' + e(t.mvp) : ''}</small></a></li>`).join('')}</ul>`;
+    const ky = kyNay(), L = tranKy(ky), C = D.tran.filter(t => thangCua(t) !== ky), tong = (A, x) => A.reduce((a, t) => a + t[x], 0);
+    const ds = A => `<ul class="ds" style="margin-top:10px">${A.slice().reverse().map(t => `<li><a class="hg" href="#${e(t.ma)}"><span class="ti ${K(t)}">${t.ta}-${t.ho}</span><span><b>${e(t.dt)}</b><small>${e(ngayNgan(t.ngay))}${t.san ? ', sân ' + e(t.san) : ''}</small></span><small class="p">${t.mvp ? 'MVP<br>' + e(t.mvp) : ''}</small></a></li>`).join('')}</ul>`;
+    return `<h1>${L.length} trận ${tenKy(ky)}</h1><p class="mo">${L.length ? `Ghi ${tong(L, 'ta')} bàn, thủng lưới ${tong(L, 'ho')} bàn.` : 'Trận đầu tiên của tháng sẽ hiện ở đây.'}</p>${L.length ? ds(L) : ''}${C.length ? `<h2>Các tháng trước (${C.length} trận)</h2>${ds(C)}` : ''}`;
   },
   bang() {
-    const B = { ban: ['Bàn thắng', 'bàn'], mvp: ['MVP', 'lần'], tr: ['Ra sân', 'trận'] }, L = D.pl.filter(p => p[bang]).sort((a, b) => b[bang] - a[bang] || a.tr - b.tr), mx = L[0]?.[bang] || 1;
-    return `<h1>Thống kê mùa giải</h1><div class="loc">${Object.keys(B).map(k => `<button type="button" data-bang="${k}" aria-pressed="${k === bang}">${B[k][0]}</button>`).join('')}</div>
-      <ul class="ds">${L.map(p => `<li><a class="tk" ${lk(p)}><span class="so v">${1 + L.filter(q => q[bang] > p[bang]).length}</span>${mat(p)}<span><b>${e(p.n)}</b><span class="thanh" style="display:block"><i style="width:${p[bang] / mx * 100}%"></i></span></span><span class="so" style="font-size:24px">${p[bang]}</span></a></li>`).join('') || '<li class="mo">Chưa có số liệu.</li>'}</ul>`;
+    const B = { ban: ['Bàn thắng', 'bàn'], mvp: ['MVP', 'lần'], tr: ['Ra sân', 'trận'] }, nay = kyNay(), ky = kyXem || nay, S = dem(ky), T = [...new Set([nay, ...D.tran.map(thangCua).filter(Boolean)])].sort().reverse();
+    const L = D.pl.map(p => ({ ...p, ...S.get(p.n) })).filter(p => p[bang]).sort((a, b) => b[bang] - a[bang] || a.tr - b.tr), mx = L[0]?.[bang] || 1;
+    return `<h1>Thống kê ${tenKy(ky)}</h1><div class="loc">${T.map(k => `<button type="button" data-ky="${k}" aria-pressed="${k === ky}">Tháng ${+k.slice(5)}/${k.slice(0, 4)}</button>`).join('')}</div><div class="loc">${Object.keys(B).map(k => `<button type="button" data-bang="${k}" aria-pressed="${k === bang}">${B[k][0]}</button>`).join('')}</div>
+      <ul class="ds">${L.map(p => `<li><a class="tk" ${lk(p)}><span class="so v">${1 + L.filter(q => q[bang] > p[bang]).length}</span>${mat(p)}<span><b>${e(p.n)}</b><span class="thanh" style="display:block"><i style="width:${p[bang] / mx * 100}%"></i></span></span><span class="so" style="font-size:24px">${p[bang]}</span></a></li>`).join('') || `<li class="mo">${ky === nay ? 'Tháng mới, tất cả bắt đầu từ 0.' : 'Chưa có số liệu.'}</li>`}</ul>`;
   },
   quy() {
     const q = D.quy, ro = q.ng.filter(x => x.ok), ch = q.ng.filter(x => !x.ok), ds = mucQuy === 'chua' ? ch : ro, i = q.khoan.indexOf(q.thang);
     const M = [['chua', `Chưa đóng (${ch.length})`], ['roi', `Đã đóng (${ro.length})`], ['chi', `Khoản chi (${q.ct.length})`]];
     return `<h1>Quỹ đội</h1><div class="du">${vnd(q.du)}</div><p class="mo">${e(q.thang)}: ${ro.length}/${q.ng.length} người đã đóng đủ, mức ${vnd(q.muc)} mỗi tháng.</p><div class="thanh"><i style="width:${ro.length / (q.ng.length || 1) * 100}%"></i></div>
-      <div class="vao"><div><b>${vnd(q.thu)}</b><span>tổng thu từ T11</span></div><div><b>${vnd(q.chi)}</b><span>tổng chi từ T11</span></div></div><p class="mo">Số dư trước T11: ${vnd(q.dau)}</p>
+      <div class="vao"><div><b>${vnd(q.thu)}</b><span>tổng thu</span></div><div><b>${vnd(q.chi)}</b><span>tổng chi</span></div></div><p class="mo">Số dư đầu kỳ, từ 1/1/2027: ${vnd(q.dau)}</p>
       <div class="loc" style="margin-top:20px">${M.map(([k, t]) => `<button type="button" data-quy="${k}" aria-pressed="${k === mucQuy}">${t}</button>`).join('')}</div>
-      <ul class="ds">${mucQuy === 'chi' ? q.ct.slice().reverse().map(c => `<li class="dong"><span>${e(c[1])}<small>${e(c[0])}</small></span><b>${vnd(c[2])}</b></li>`).join('') : ds.map(x => { const con = q.muc - (x.k[i] || 0); return `<li class="dong"><span><b>${e(x.n)}</b><small>Đã góp ${vnd(x.t)}</small></span>${x.ok ? '<span class="r">Đã đóng</span>' : `<span class="c">${con < q.muc ? 'Còn thiếu ' + vnd(con) : 'Chưa đóng'}</span>`}</li>`; }).join('')}</ul>`;
+      <ul class="ds">${mucQuy === 'chi' ? q.ct.slice().reverse().map(c => `<li class="dong"><span>${e(c[1])}<small>${e(c[0])}</small></span><b>${vnd(c[2])}</b></li>`).join('') : ds.map(x => { const con = q.muc - (x.k[i] || 0); return `<li class="dong"><span><b>${e(x.n)}</b><small>Đã góp ${vnd(x.t)}</small></span>${x.ok ? '<span class="r">Đã đóng</span>' : `<span class="c">${con < q.muc ? 'Còn thiếu ' + vnd(con) : 'Chưa đóng'}</span>`}</li>`; }).join('')}${(mucQuy === 'chi' ? q.ct : ds).length ? '' : `<li class="mo" style="padding:12px 0">${mucQuy === 'chi' ? 'Chưa có khoản chi nào.' : mucQuy === 'roi' ? 'Chưa có ai đóng.' : 'Cả đội đã đóng đủ.'}</li>`}</ul>`;
   }
 };
 function dsCauThu() {
@@ -182,9 +195,9 @@ function dsCauThu() {
     .map(p => `<li><a class="hg" ${lk(p)}>${mat(p)}<span><b>${e(p.n)}</b><small>${p.so ? 'Số ' + e(p.so) + ', ' : ''}${e(p.vt.toLowerCase())}</small></span><span class="so">${p.tg}</span></a></li>`).join('') || '<li class="mo">Không có ai khớp.</li>';
 }
 function cauThu(p) {
-  const CS = ['Tốc độ', 'Sức mạnh', 'Khéo léo', 'Sút', 'Chuyền', 'Phòng ngự'], dl = [['Tên trên áo', p.ao], ['Vị trí phụ', p.vt2], ['Chân thuận', p.ch], ['Chiều cao', p.cao ? p.cao + ' cm' : ''], ['Sinh nhật', p.sn ? p.sn.join('/') : ''], ['Điểm mạnh', p.m], ['Điểm yếu', p.y]].filter(x => x[1]);
+  const s = dem(kyNay()).get(p.n), CS = ['Tốc độ', 'Sức mạnh', 'Khéo léo', 'Sút', 'Chuyền', 'Phòng ngự'], dl = [['Tên trên áo', p.ao], ['Vị trí phụ', p.vt2], ['Chân thuận', p.ch], ['Chiều cao', p.cao ? p.cao + ' cm' : ''], ['Sinh nhật', p.sn ? p.sn.join('/') : ''], ['Điểm mạnh', p.m], ['Điểm yếu', p.y]].filter(x => x[1]);
   return `<a class="ve" href="#doi" data-ve>Quay lại</a><div class="ct">${mat(p)}<div><h1>${e(p.n)}</h1><p class="mo">${e(p.ht)}<br>${p.so ? 'Số ' + e(p.so) + ', ' : ''}${e(p.vt.toLowerCase())}</p></div></div>
-    <div class="o3" style="border-top:1px solid var(--vien);margin-top:14px"><div><b>${p.tr}</b><span>trận</span></div><div><b>${p.ban}</b><span>bàn</span></div><div><b>${p.mvp}</b><span>MVP</span></div></div>
+    <p class="mo" style="margin:14px 0 0">Thành tích ${tenKy(kyNay())}</p><div class="o3" style="border-top:1px solid var(--vien);margin-top:6px"><div><b>${s.tr}</b><span>trận</span></div><div><b>${s.ban}</b><span>bàn</span></div><div><b>${s.mvp}</b><span>MVP</span></div></div>
     ${p.sl ? `<p class="noi">${e(p.sl)}</p>` : ''}<h2>Chỉ số ${p.tg}/100</h2>${CS.map((c, i) => `<div class="cs"><span>${c}</span><span class="thanh"><i style="width:${p.cs[i] * 10}%"></i></span><span class="so">${p.cs[i]}</span></div>`).join('')}
     <h2>Hồ sơ</h2><dl>${dl.map(([a, b]) => `<dt>${a}</dt><dd>${e(b)}</dd>`).join('')}</dl>`;
 }
@@ -230,7 +243,7 @@ document.addEventListener('click', x => {
   if ('tim' in b.dataset) return form({ buoc: 'tim' });
   if (b.dataset.tk) return form({ buoc: 'vao', tk: b.dataset.tk });
   if ('ra' in b.dataset) { toi.ghi(null); ve(true); return; }
-  if (b.dataset.loc) loc = b.dataset.loc; else if (b.dataset.bang) bang = b.dataset.bang; else if (b.dataset.quy) mucQuy = b.dataset.quy;
+  if (b.dataset.loc) loc = b.dataset.loc; else if (b.dataset.ky) kyXem = b.dataset.ky; else if (b.dataset.bang) bang = b.dataset.bang; else if (b.dataset.quy) mucQuy = b.dataset.quy;
   else if ('cai' in b.dataset) { caiDat.prompt(); caiDat = null; } else if (b.id === 'moi') { tai(true); return; } else return;
   ve();
 });

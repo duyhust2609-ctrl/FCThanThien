@@ -73,3 +73,4 @@ dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 12px;margin:0;
 .hai{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hai>button{min-height:48px;border-radius:12px;border:1px solid var(--vien);background:none;font-weight:600}.hai>[aria-pressed=true]{background:var(--cam);border-color:var(--cam);color:#140c05}
 #flich input{color-scheme:dark}#hoi .hop{max-height:100dvh;overflow:auto}
 .chao.vao .hg b{color:var(--chu)}.chao.vao .r,.chao.vao .c{font-size:inherit}.chao.vao .r{color:var(--ok)}.chao.vao .c{color:var(--thua)}.chao.vao>.nut{margin:12px 0 6px;width:100%}
+.ky-moi{background:var(--cam);color:#140c05;margin:0 -16px;padding:22px 16px}.ky-moi p{margin:0;font-weight:600}.ky-moi b{display:block;font:700 40px/1.1 Oswald,sans-serif;margin:6px 0 8px}
