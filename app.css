@@ -74,3 +74,4 @@ dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 12px;margin:0;
 #flich input{color-scheme:dark}#hoi .hop{max-height:100dvh;overflow:auto}
 .chao.vao .hg b{color:var(--chu)}.chao.vao .r,.chao.vao .c{font-size:inherit}.chao.vao .r{color:var(--ok)}.chao.vao .c{color:var(--thua)}.chao.vao>.nut{margin:12px 0 6px;width:100%}
 .ky-moi{background:var(--cam);color:#140c05;margin:0 -16px;padding:22px 16px}.ky-moi p{margin:0;font-weight:600}.ky-moi b{display:block;font:700 40px/1.1 Oswald,sans-serif;margin:6px 0 8px}
+.vao>.bonus{grid-column:1/-1;flex:1 1 100%;text-align:left;border:1px solid var(--cam);border-radius:12px;background:var(--the);color:var(--chu);padding:14px;font:inherit}.vao>.bonus b{display:block;color:var(--cam2);font:700 22px/1.2 Oswald,sans-serif}.vao>.bonus span{color:var(--mo);font-size:13px}
